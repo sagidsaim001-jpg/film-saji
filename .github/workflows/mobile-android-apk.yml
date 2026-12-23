@@ -56,11 +56,18 @@ jobs:
 
       - name: Build Android APK
         working-directory: apps/mobile
-        run: eas build --platform android --profile preview --non-interactive --wait
+        run: eas build --platform android --profile preview --non-interactive --wait --json > "$RUNNER_TEMP/eas-build.json"
 
       - name: Download finished APK
         working-directory: apps/mobile
-        run: eas build:download --platform android --non-interactive
+        run: |
+          BUILD_ID="$(jq -r 'if type == "array" then .[0].id else .id end' "$RUNNER_TEMP/eas-build.json")"
+          if [ -z "$BUILD_ID" ] || [ "$BUILD_ID" = "null" ]; then
+            echo "::error::EAS did not return a build ID."
+            cat "$RUNNER_TEMP/eas-build.json"
+            exit 1
+          fi
+          eas build:download --build-id "$BUILD_ID" --non-interactive
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
