@@ -33,6 +33,14 @@ export function useUpcomingMovies() {
   });
 }
 
+export function useNowPlayingMovies() {
+  return useQuery({
+    queryKey: ["movies", "now-playing"],
+    queryFn: (ctx: Ctx) => tmdbApi.getNowPlayingMovies(ctx.signal),
+    staleTime: 30 * MIN,
+  });
+}
+
 export function useMovieDetails(id: number | string) {
   return useQuery({
     queryKey: ["movie", id],
