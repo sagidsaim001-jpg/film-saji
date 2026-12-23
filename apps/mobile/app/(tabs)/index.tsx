@@ -287,6 +287,15 @@ export default function HomeScreen() {
     return curated ?? results[0];
   }, [trendingMovies]);
 
+  // Keep the pinned New Releases rail in true release-date order rather than
+  // inheriting TMDB popularity ordering from the now-playing endpoint.
+  const newReleaseItems = useMemo<Movie[]>(() => {
+    const items = [...((nowPlayingMovies?.results ?? []) as Movie[])];
+    return items.sort((a, b) =>
+      (b.release_date ?? "").localeCompare(a.release_date ?? ""),
+    );
+  }, [nowPlayingMovies]);
+
   // ── Skeleton card dimensions (matches MediaCarousel) ──
   const itemWidth = useMemo(() => (SCREEN_WIDTH - 48) / 3, [SCREEN_WIDTH]);
   const itemHeight = useMemo(() => itemWidth * 1.5, [itemWidth]);
@@ -885,7 +894,7 @@ export default function HomeScreen() {
         {settings.mode === "movie_tv" && (
           <MediaCarousel
             title="New Releases"
-            data={nowPlayingMovies?.results ?? []}
+            data={newReleaseItems}
             onItemPress={handleMoviePress}
             onItemPressIn={handleMoviePressIn}
           />
