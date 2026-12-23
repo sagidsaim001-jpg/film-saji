@@ -1,0 +1,71 @@
+name: Android APK (Expo EAS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/saji-android-home-upgrade
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film-saji-android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Missing EXPO_TOKEN. Add an Expo access token in GitHub repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.10.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Expo and EAS
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @filmsnaps/shared build
+
+      - name: Build Android APK
+        working-directory: apps/mobile
+        run: eas build --platform android --profile preview --non-interactive --wait
+
+      - name: Download finished APK
+        working-directory: apps/mobile
+        run: eas build:download --platform android --non-interactive
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Film-Saji-Android-APK
+          path: apps/mobile/*.apk
+          if-no-files-found: error
+          retention-days: 14
