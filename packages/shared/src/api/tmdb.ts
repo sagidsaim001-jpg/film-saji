@@ -129,6 +129,9 @@ export function createTmdbApi(
     getUpcomingMovies: (signal?: AbortSignal | null) =>
       fetchTmdb("/movie/upcoming", signal),
 
+    getNowPlayingMovies: (signal?: AbortSignal | null) =>
+      fetchTmdb("/movie/now_playing", signal),
+
     getMovieDetails: (id: number | string, signal?: AbortSignal | null) =>
       fetchTmdb(
         // recommendations = TMDB's own "More Like This" engine (what their

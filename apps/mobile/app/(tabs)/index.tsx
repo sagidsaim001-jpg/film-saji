@@ -37,6 +37,7 @@ import {
   useTrendingMovies,
   useTrendingTV,
   usePopularMovies,
+  useNowPlayingMovies,
   useMoreLikeThis,
 } from "../../hooks/useTMDB";
 import { useSlotImpression } from "../../hooks/useSlotImpression";
@@ -137,17 +138,22 @@ export default function HomeScreen() {
     refetch: refetchPopular,
     isLoading: loadingPopular,
   } = usePopularMovies();
+  const {
+    data: nowPlayingMovies,
+    refetch: refetchNowPlaying,
+    isLoading: loadingNowPlaying,
+  } = useNowPlayingMovies();
 
   // ── FIX 1: single content-ready signal (all three home queries settled) ──
   const contentReadyRef = useRef(false);
   useEffect(() => {
-    if (loadingMovies || loadingTV || loadingPopular) return;
+    if (loadingMovies || loadingTV || loadingPopular || loadingNowPlaying) return;
     if (contentReadyRef.current) return;
     contentReadyRef.current = true;
     markContentReady();
     markLaunch("homeContentReadyMs", launchNow());
     logLaunchSummary();
-  }, [loadingMovies, loadingTV, loadingPopular]);
+  }, [loadingMovies, loadingTV, loadingPopular, loadingNowPlaying]);
 
   // ── Settings (hoisted above history subscription which reads `settings.mode`) ──
   const { settings, updateSetting, loaded: settingsLoaded } = useSettings();
@@ -281,6 +287,15 @@ export default function HomeScreen() {
     return curated ?? results[0];
   }, [trendingMovies]);
 
+  // Keep the pinned New Releases rail in true release-date order rather than
+  // inheriting TMDB popularity ordering from the now-playing endpoint.
+  const newReleaseItems = useMemo<Movie[]>(() => {
+    const items = [...((nowPlayingMovies?.results ?? []) as Movie[])];
+    return items.sort((a, b) =>
+      (b.release_date ?? "").localeCompare(a.release_date ?? ""),
+    );
+  }, [nowPlayingMovies]);
+
   // ── Skeleton card dimensions (matches MediaCarousel) ──
   const itemWidth = useMemo(() => (SCREEN_WIDTH - 48) / 3, [SCREEN_WIDTH]);
   const itemHeight = useMemo(() => itemWidth * 1.5, [itemWidth]);
@@ -328,6 +343,7 @@ export default function HomeScreen() {
       refetchMovies(),
       refetchTV(),
       refetchPopular(),
+      refetchNowPlaying(),
       watchHistoryStore.forceRefresh(),
     ]);
 
@@ -339,7 +355,7 @@ export default function HomeScreen() {
 
     setIsRefreshing(false);
     refreshing.current = false;
-  }, [refetchMovies, refetchTV, refetchPopular]);
+  }, [refetchMovies, refetchTV, refetchPopular, refetchNowPlaying]);
 
   // ── Remove a single Continue Watching item (mutates the shared store) ──
   // `isAnime` must be forwarded: the store keys anime and movie/TV records
@@ -871,6 +887,17 @@ export default function HomeScreen() {
              remote ads-config enables it (measurement hook is separate). */}
         {settings.mode === "movie_tv" && (
           <AdSlot slot="home_hero" bottomMargin={16} />
+        )}
+
+        {/* Fresh theatrical releases are pinned above the user-reorderable
+            rows so the newest cinema titles are visible immediately on Home. */}
+        {settings.mode === "movie_tv" && (
+          <MediaCarousel
+            title="New Releases"
+            data={newReleaseItems}
+            onItemPress={handleMoviePress}
+            onItemPressIn={handleMoviePressIn}
+          />
         )}
 
         {/* ── Announcements — inline under hero, above first section.
