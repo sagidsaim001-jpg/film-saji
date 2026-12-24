@@ -67,7 +67,10 @@ jobs:
             cat "$RUNNER_TEMP/eas-build.json"
             exit 1
           fi
-          eas build:download --build-id "$BUILD_ID" --non-interactive
+          # build:download saves to the CLI's temp cache, so copy the reported
+          # file to where the upload step looks for it.
+          APK_PATH="$(eas build:download --build-id "$BUILD_ID" --non-interactive --json | jq -r '.path')"
+          cp "$APK_PATH" film-saji.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
